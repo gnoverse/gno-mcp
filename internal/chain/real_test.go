@@ -136,6 +136,54 @@ func TestCheckSessionSpendForTx_zeroOutflowOK(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func preflightRunTx(caller crypto.Address, feeUgnot, maxSendUgnot int64, pointerMsg bool) *std.Tx {
+	tx := &std.Tx{}
+	if feeUgnot > 0 {
+		tx.Fee.GasFee = std.Coin{Denom: "ugnot", Amount: feeUgnot}
+	}
+	msg := vm.NewMsgRun(caller, nil, []*std.MemFile{{Name: "main.gno", Body: "package main\nfunc main() {}\n"}})
+	if maxSendUgnot > 0 {
+		msg.MaxSend = std.Coins{std.Coin{Denom: "ugnot", Amount: maxSendUgnot}}
+	}
+	if pointerMsg {
+		tx.Msgs = []std.Msg{&msg}
+	} else {
+		tx.Msgs = []std.Msg{msg}
+	}
+	return tx
+}
+
+func TestCheckSessionSpendForTx_feePlusRunMaxSendCounted(t *testing.T) {
+	// MsgRun.SpendForSigner omits MaxSend; fee 20000 + max_send 5000000 = 5020000
+	// exceeds 5019999 remaining and must fail pre-broadcast rather than in the
+	// bank keeper after taking the master's fee.
+	master := crypto.Address{1}
+	err := checkSessionSpendForTx(preflightSession(5_019_999, 0, 0, 0), preflightRunTx(master, 20_000, 5_000_000, false), master, 1000)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "5020000ugnot")
+	assert.Contains(t, err.Error(), "gno_session_propose")
+}
+
+func TestCheckSessionSpendForTx_feePlusRunMaxSendWithinRemainingOK(t *testing.T) {
+	master := crypto.Address{1}
+	err := checkSessionSpendForTx(preflightSession(5_020_000, 0, 0, 0), preflightRunTx(master, 20_000, 5_000_000, false), master, 1000)
+	require.NoError(t, err)
+}
+
+func TestCheckSessionSpendForTx_pointerMsgRunMaxSendCounted(t *testing.T) {
+	master := crypto.Address{1}
+	err := checkSessionSpendForTx(preflightSession(5_019_999, 0, 0, 0), preflightRunTx(master, 20_000, 5_000_000, true), master, 1000)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "5020000ugnot")
+}
+
+func TestCheckSessionSpendForTx_nonMasterRunMaxSendIgnored(t *testing.T) {
+	master := crypto.Address{1}
+	other := crypto.Address{2}
+	err := checkSessionSpendForTx(preflightSession(20_000, 0, 0, 0), preflightRunTx(other, 20_000, 5_000_000, false), master, 1000)
+	require.NoError(t, err)
+}
+
 // ---- Real.CallAsUser tests
 
 // TestReal_Call_nilSignerSimulate ensures simulate=true still needs a signer.

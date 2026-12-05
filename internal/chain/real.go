@@ -427,11 +427,12 @@ func (r *Real) querySessionAccount(master, sessionAddr crypto.Address) (*gnoland
 }
 
 // checkSessionSpendForTx mirrors the chain ante's Phase 2a pre-check
-// client-side: the full offered GasFee plus each msg's declared outflow must
-// fit in the session's remaining spend limit, or the chain rejects the tx
-// with a bare "session not allowed error". Failing before broadcast surfaces
-// the numbers and the recovery path instead. The check itself is the chain's
-// own (auth.CheckSessionSpend), fed the same total the ante computes; the
+// client-side, plus MsgRun.MaxSend (which MsgRun.SpendForSigner leaves out
+// because a run sends through its banker during execution): the full offered
+// GasFee plus each msg's declared outflow must fit in the session's remaining
+// spend limit, or the chain rejects the tx with a bare "session not allowed
+// error". Failing before broadcast surfaces the numbers and the recovery path
+// instead. The check itself is the chain's own (auth.CheckSessionSpend); the
 // local clock stands in for block time (skew is seconds against
 // period-length windows).
 func checkSessionSpendForTx(acc std.DelegatedAccount, tx *std.Tx, master crypto.Address, nowUnix int64) error {
@@ -443,12 +444,29 @@ func checkSessionSpendForTx(acc std.DelegatedAccount, tx *std.Tx, master crypto.
 		if est, ok := msg.(std.SpendEstimator); ok {
 			total = total.Add(est.SpendForSigner(master))
 		}
+		if maxSend := msgRunMaxSend(msg, master); !maxSend.IsZero() {
+			total = total.Add(maxSend)
+		}
 	}
 	if err := auth.CheckSessionSpend(acc, total, nowUnix); err != nil {
 		return fmt.Errorf(
 			"session spend pre-check: this tx's outflow %s (gas fee + send) does not fit in the session's spend limit %s (already used: %s): %w — propose a session with a larger spend limit via gno_session_propose, or wait for the spend window to reset",
 			total, acc.GetSpendLimit(), acc.GetSpendUsed(), err,
 		)
+	}
+	return nil
+}
+
+func msgRunMaxSend(msg std.Msg, signer crypto.Address) std.Coins {
+	switch m := msg.(type) {
+	case vm.MsgRun:
+		if signer == m.Caller {
+			return m.MaxSend
+		}
+	case *vm.MsgRun:
+		if m != nil && signer == m.Caller {
+			return m.MaxSend
+		}
 	}
 	return nil
 }

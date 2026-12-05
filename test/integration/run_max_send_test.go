@@ -68,3 +68,34 @@ func TestIntegration_runMaxSendCapsSessionTransfers(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(5), got)
 }
+
+func TestIntegration_runMaxSendSessionSpendPreflight(t *testing.T) {
+	c, remoteAddr := newNodeBackedRealAddr(t)
+	ctx := context.Background()
+	payee := crypto.AddressFromPreimage([]byte("session-run-preflight-payee"))
+	code := payScript(payee)
+
+	liveFee, err := c.GasFeeUgnot(ctx)
+	require.NoError(t, err)
+	kp, err := session.NewKeypair()
+	require.NoError(t, err)
+	// Covers liveFee alone, 1ugnot short of liveFee + 5ugnot max_send.
+	master := createScopedSessionOnChain(t, remoteAddr, kp, liveFee+4, []string{"vm/run"})
+
+	masterBefore, err := c.Balance(ctx, master.String())
+	require.NoError(t, err)
+
+	for _, simulate := range []bool{true, false} {
+		_, err := c.RunAsUser(ctx, kp, master.String(), code, "5ugnot", simulate)
+		require.ErrorContains(t, err, "session spend pre-check")
+		require.ErrorContains(t, err, "gno_session_propose")
+	}
+
+	masterAfter, err := c.Balance(ctx, master.String())
+	require.NoError(t, err)
+	require.Equal(t, masterBefore, masterAfter, "refused before broadcast so master pays no gas fee")
+
+	payeeBal, err := c.Balance(ctx, payee.String())
+	require.NoError(t, err)
+	require.Zero(t, payeeBal)
+}
