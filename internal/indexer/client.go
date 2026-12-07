@@ -15,6 +15,8 @@ type TxEvent struct {
 	Caller string
 	Func   string // for MsgCall
 	Args   []string
+	Failed bool
+	Error  string // the chain's error for a failed tx; chain-derived, untrusted
 }
 
 // Client abstracts tx-indexer GraphQL queries.

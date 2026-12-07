@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gnoverse/gno-mcp/internal/budget"
 	indexerpkg "github.com/gnoverse/gno-mcp/internal/indexer"
@@ -22,6 +23,7 @@ func RegisterHistory(s *server.Server, resolve indexerpkg.Resolver) {
 		Description: "Return the complete deploy and transaction log for a realm via the tx-indexer. " +
 			"Lists every transaction touching the realm in chronological order, including deploys " +
 			"(MsgAddPackage), calls (MsgCall), and script runs (MsgRun). " +
+			"A failed transaction is marked status=failed with the chain's error. " +
 			"Use gno_activity to filter by time range; use gno_read (outline) to explore function signatures.",
 		InputSchema: historyInputSchema(s),
 		OutputKind:  server.OutputText,
@@ -85,9 +87,30 @@ func formatEvents(events []indexerpkg.TxEvent) string {
 			b.WriteString("  func=")
 			b.WriteString(e.Func)
 		}
+		if e.Failed {
+			fmt.Fprintf(&b, "  status=failed error=%q", capError(e.Error))
+		}
 		b.WriteString("\n")
 	}
 	return b.String()
+}
+
+// maxErrorBytes caps one failed tx's chain error in a listing: the VM allows
+// a panic message up to 1 KiB, and a few at full length would push the whole
+// listing past the output budget.
+const maxErrorBytes = 160
+
+// capError cuts s to maxErrorBytes on a rune boundary, marking the cut.
+func capError(s string) string {
+	if len(s) <= maxErrorBytes {
+		return s
+	}
+
+	n := maxErrorBytes
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
 }
 
 func historyInputSchema(s *server.Server) map[string]any {

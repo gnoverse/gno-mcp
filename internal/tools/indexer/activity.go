@@ -23,6 +23,7 @@ func RegisterActivity(s *server.Server, resolve indexerpkg.Resolver) {
 			"Unlike gno_history (which returns every transaction including deploys), " +
 			"gno_activity focuses on runtime activity and supports an optional time range " +
 			"via RFC3339 since/until bounds. " +
+			"A failed call is marked status=failed with the chain's error. " +
 			"Use gno_history for a full log including deploys; use gno_read (outline) to explore function signatures.",
 		InputSchema: activityInputSchema(s),
 		OutputKind:  server.OutputText,
