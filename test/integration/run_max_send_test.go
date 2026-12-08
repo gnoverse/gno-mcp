@@ -88,6 +88,8 @@ func TestIntegration_runMaxSendSessionSpendPreflight(t *testing.T) {
 	for _, simulate := range []bool{true, false} {
 		_, err := c.RunAsUser(ctx, kp, master.String(), code, "5ugnot", simulate)
 		require.ErrorContains(t, err, "session spend pre-check")
+		require.ErrorContains(t, err, "gas fee + send + max_send")
+		require.ErrorContains(t, err, "lower max_send")
 		require.ErrorContains(t, err, "gno_session_propose")
 	}
 

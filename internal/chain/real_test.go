@@ -136,7 +136,7 @@ func TestCheckSessionSpendForTx_zeroOutflowOK(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func preflightRunTx(caller crypto.Address, feeUgnot, maxSendUgnot int64, pointerMsg bool) *std.Tx {
+func preflightRunTx(caller crypto.Address, feeUgnot, maxSendUgnot int64) *std.Tx {
 	tx := &std.Tx{}
 	if feeUgnot > 0 {
 		tx.Fee.GasFee = std.Coin{Denom: "ugnot", Amount: feeUgnot}
@@ -145,11 +145,7 @@ func preflightRunTx(caller crypto.Address, feeUgnot, maxSendUgnot int64, pointer
 	if maxSendUgnot > 0 {
 		msg.MaxSend = std.Coins{std.Coin{Denom: "ugnot", Amount: maxSendUgnot}}
 	}
-	if pointerMsg {
-		tx.Msgs = []std.Msg{&msg}
-	} else {
-		tx.Msgs = []std.Msg{msg}
-	}
+	tx.Msgs = []std.Msg{msg}
 	return tx
 }
 
@@ -158,29 +154,24 @@ func TestCheckSessionSpendForTx_feePlusRunMaxSendCounted(t *testing.T) {
 	// exceeds 5019999 remaining and must fail pre-broadcast rather than in the
 	// bank keeper after taking the master's fee.
 	master := crypto.Address{1}
-	err := checkSessionSpendForTx(preflightSession(5_019_999, 0, 0, 0), preflightRunTx(master, 20_000, 5_000_000, false), master, 1000)
+	err := checkSessionSpendForTx(preflightSession(5_019_999, 0, 0, 0), preflightRunTx(master, 20_000, 5_000_000), master, 1000)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "5020000ugnot")
+	assert.Contains(t, err.Error(), "gas fee + send + max_send")
+	assert.Contains(t, err.Error(), "lower max_send to the amount the script transfers")
 	assert.Contains(t, err.Error(), "gno_session_propose")
 }
 
 func TestCheckSessionSpendForTx_feePlusRunMaxSendWithinRemainingOK(t *testing.T) {
 	master := crypto.Address{1}
-	err := checkSessionSpendForTx(preflightSession(5_020_000, 0, 0, 0), preflightRunTx(master, 20_000, 5_000_000, false), master, 1000)
+	err := checkSessionSpendForTx(preflightSession(5_020_000, 0, 0, 0), preflightRunTx(master, 20_000, 5_000_000), master, 1000)
 	require.NoError(t, err)
-}
-
-func TestCheckSessionSpendForTx_pointerMsgRunMaxSendCounted(t *testing.T) {
-	master := crypto.Address{1}
-	err := checkSessionSpendForTx(preflightSession(5_019_999, 0, 0, 0), preflightRunTx(master, 20_000, 5_000_000, true), master, 1000)
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "5020000ugnot")
 }
 
 func TestCheckSessionSpendForTx_nonMasterRunMaxSendIgnored(t *testing.T) {
 	master := crypto.Address{1}
 	other := crypto.Address{2}
-	err := checkSessionSpendForTx(preflightSession(20_000, 0, 0, 0), preflightRunTx(other, 20_000, 5_000_000, false), master, 1000)
+	err := checkSessionSpendForTx(preflightSession(20_000, 0, 0, 0), preflightRunTx(other, 20_000, 5_000_000), master, 1000)
 	require.NoError(t, err)
 }
 
