@@ -51,7 +51,8 @@ Structured codes (left column, exact) come from gnomcp; quoted strings come from
 
 `gno_history` (every deploy + tx for a realm, chronological) and `gno_activity` (MsgCall/MsgRun
 only; time bounds pending indexer support) reconstruct what actually hit a realm — use them when
-"it worked yesterday".
+"it worked yesterday". A failed tx is marked `status=failed` with the chain's error, so they also
+show which recent calls failed and why.
 
 ## No-MCP fallbacks
 

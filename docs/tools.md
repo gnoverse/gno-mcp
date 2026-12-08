@@ -75,12 +75,12 @@ Both tools are only registered when at least one profile has a `tx-indexer-url` 
 ### `gno_history`
 
 - **Args:** `realm` (required), `profile?`
-- **Returns:** full deploy and transaction log for a realm, wrapped in an `<untrusted_content>` envelope.
+- **Returns:** full deploy and transaction log for a realm, wrapped in an `<untrusted_content>` envelope. A failed transaction is marked `status=failed` with the chain's error.
 
 ### `gno_activity`
 
 - **Args:** `realm` (required), `since?`, `until?`, `profile?`
-- **Returns:** MsgCall and MsgRun events for a realm, with optional RFC3339 time bounds, wrapped in an `<untrusted_content>` envelope.
+- **Returns:** MsgCall and MsgRun events for a realm, with optional RFC3339 time bounds, wrapped in an `<untrusted_content>` envelope. A failed call is marked `status=failed` with the chain's error.
 - Time bounds are pending indexer support: the current tx-indexer schema exposes no block time on transactions, so passing `since`/`until` returns an error; without bounds the call returns the full MsgCall/MsgRun log.
 
 ## Write tools — agent identity or session

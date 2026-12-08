@@ -111,6 +111,46 @@ func TestGraphQL_History_MsgCall(t *testing.T) {
 	assert.Equal(t, "g1dest", ev.Args[0])
 }
 
+func TestGraphQL_History_txOutcome(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		assert.Contains(t, string(body), "success", "query must request each tx's outcome")
+		w.Header().Set("Content-Type", "application/json")
+		call := func(hash string) map[string]any {
+			return map[string]any{
+				"hash":         hash,
+				"block_height": 1,
+				"messages": []any{map[string]any{
+					"typeUrl": "exec",
+					"route":   "vm",
+					"value":   map[string]any{"__typename": "MsgCall", "caller": "g1c", "func": "Roll"},
+				}},
+			}
+		}
+		ok := call("0xok")
+		ok["success"] = true
+		ok["response"] = map[string]any{"error": ""}
+		failed := call("0xfailed")
+		failed["success"] = false
+		failed["response"] = map[string]any{"error": "gnodice: no roll pending"}
+		_ = json.NewEncoder(w).Encode(txResponse([]any{ok, failed, call("0xunknown")}))
+	}))
+	defer srv.Close()
+
+	events, err := NewGraphQL(srv.URL).History(context.Background(), "gno.land/r/foo")
+	require.NoError(t, err)
+	require.Len(t, events, 3)
+
+	assert.False(t, events[0].Failed)
+	assert.Empty(t, events[0].Error)
+
+	assert.True(t, events[1].Failed)
+	assert.Equal(t, "gnodice: no roll pending", events[1].Error)
+
+	// An indexer that omits the outcome must not mark the tx as failed.
+	assert.False(t, events[2].Failed)
+}
+
 func TestGraphQL_Activity_filtersByKind(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
