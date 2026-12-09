@@ -427,11 +427,12 @@ func (r *Real) querySessionAccount(master, sessionAddr crypto.Address) (*gnoland
 }
 
 // checkSessionSpendForTx mirrors the chain ante's Phase 2a pre-check
-// client-side: the full offered GasFee plus each msg's declared outflow must
-// fit in the session's remaining spend limit, or the chain rejects the tx
-// with a bare "session not allowed error". Failing before broadcast surfaces
-// the numbers and the recovery path instead. The check itself is the chain's
-// own (auth.CheckSessionSpend), fed the same total the ante computes; the
+// client-side, plus MsgRun.MaxSend (which MsgRun.SpendForSigner leaves out
+// because a run sends through its banker during execution): the full offered
+// GasFee plus each msg's declared outflow must fit in the session's remaining
+// spend limit, or the chain rejects the tx with a bare "session not allowed
+// error". Failing before broadcast surfaces the numbers and the recovery path
+// instead. The check itself is the chain's own (auth.CheckSessionSpend); the
 // local clock stands in for block time (skew is seconds against
 // period-length windows).
 func checkSessionSpendForTx(acc std.DelegatedAccount, tx *std.Tx, master crypto.Address, nowUnix int64) error {
@@ -439,16 +440,32 @@ func checkSessionSpendForTx(acc std.DelegatedAccount, tx *std.Tx, master crypto.
 	if !tx.Fee.GasFee.IsZero() {
 		total = total.Add(std.Coins{tx.Fee.GasFee})
 	}
+	maxSend := std.Coins{}
 	for _, msg := range tx.GetMsgs() {
 		if est, ok := msg.(std.SpendEstimator); ok {
 			total = total.Add(est.SpendForSigner(master))
 		}
+		maxSend = maxSend.Add(msgRunMaxSend(msg, master))
 	}
-	if err := auth.CheckSessionSpend(acc, total, nowUnix); err != nil {
+	if err := auth.CheckSessionSpend(acc, total.Add(maxSend), nowUnix); err != nil {
+		label, hint := "gas fee + send", ""
+		if !maxSend.IsZero() {
+			label += " + max_send"
+			if auth.CheckSessionSpend(acc, total, nowUnix) == nil {
+				hint = "lower max_send to the amount the script transfers, "
+			}
+		}
 		return fmt.Errorf(
-			"session spend pre-check: this tx's outflow %s (gas fee + send) does not fit in the session's spend limit %s (already used: %s): %w — propose a session with a larger spend limit via gno_session_propose, or wait for the spend window to reset",
-			total, acc.GetSpendLimit(), acc.GetSpendUsed(), err,
+			"session spend pre-check: this tx's outflow %s (%s) does not fit in the session's spend limit %s (already used: %s): %w — %spropose a session with a larger spend limit via gno_session_propose, or wait for the spend window to reset",
+			total.Add(maxSend), label, acc.GetSpendLimit(), acc.GetSpendUsed(), err, hint,
 		)
+	}
+	return nil
+}
+
+func msgRunMaxSend(msg std.Msg, signer crypto.Address) std.Coins {
+	if m, ok := msg.(vm.MsgRun); ok && signer == m.Caller {
+		return m.MaxSend
 	}
 	return nil
 }

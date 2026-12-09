@@ -32,7 +32,7 @@ func RegisterRun(s *server.Server, ks *keystore.Keystore, sessionMgr *session.Ma
 			"A chain may accept MsgRun only from the addresses in its run_submitters param; a caller not on the list " +
 			"(the agent key, or a session's master) is refused with run_not_allowed before anything is signed. " +
 			"Pass simulate=true to dry-run without spending gas. " +
-			"A script that sends coins out of the signer's account needs max_send (e.g. \"5000000ugnot\"): without it, gno v1.8.0+ refuses every such transfer. " +
+			"A script that sends coins out of the signer's account needs max_send (set to the exact amount the script transfers, e.g. \"5ugnot\"): without it, gno v1.8.0+ refuses every such transfer. Under identity=session, the full max_send counts against the session's spend limit. " +
 			"Required args: profile, code. Optional: simulate (bool), identity (\"agent\" or \"session\"), max_send (coins). " +
 			"The result reports which identity signed (tell the user which account performed the write) and an " +
 			"equivalent gnokey command for transparency — illustrative only, since gnomcp already signed and broadcast the tx.",
