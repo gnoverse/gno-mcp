@@ -440,26 +440,24 @@ func checkSessionSpendForTx(acc std.DelegatedAccount, tx *std.Tx, master crypto.
 	if !tx.Fee.GasFee.IsZero() {
 		total = total.Add(std.Coins{tx.Fee.GasFee})
 	}
-	hasMsgRunMaxSend := false
+	maxSend := std.Coins{}
 	for _, msg := range tx.GetMsgs() {
 		if est, ok := msg.(std.SpendEstimator); ok {
 			total = total.Add(est.SpendForSigner(master))
 		}
-		if maxSend := msgRunMaxSend(msg, master); !maxSend.IsZero() {
-			total = total.Add(maxSend)
-			hasMsgRunMaxSend = true
-		}
+		maxSend = maxSend.Add(msgRunMaxSend(msg, master))
 	}
-	if err := auth.CheckSessionSpend(acc, total, nowUnix); err != nil {
-		if hasMsgRunMaxSend {
-			return fmt.Errorf(
-				"session spend pre-check: this tx's outflow %s (gas fee + send + max_send) does not fit in the session's spend limit %s (already used: %s): %w — lower max_send to the amount the script transfers, propose a session with a larger spend limit via gno_session_propose, or wait for the spend window to reset",
-				total, acc.GetSpendLimit(), acc.GetSpendUsed(), err,
-			)
+	if err := auth.CheckSessionSpend(acc, total.Add(maxSend), nowUnix); err != nil {
+		label, hint := "gas fee + send", ""
+		if !maxSend.IsZero() {
+			label += " + max_send"
+			if auth.CheckSessionSpend(acc, total, nowUnix) == nil {
+				hint = "lower max_send to the amount the script transfers, "
+			}
 		}
 		return fmt.Errorf(
-			"session spend pre-check: this tx's outflow %s (gas fee + send) does not fit in the session's spend limit %s (already used: %s): %w — propose a session with a larger spend limit via gno_session_propose, or wait for the spend window to reset",
-			total, acc.GetSpendLimit(), acc.GetSpendUsed(), err,
+			"session spend pre-check: this tx's outflow %s (%s) does not fit in the session's spend limit %s (already used: %s): %w — %spropose a session with a larger spend limit via gno_session_propose, or wait for the spend window to reset",
+			total.Add(maxSend), label, acc.GetSpendLimit(), acc.GetSpendUsed(), err, hint,
 		)
 	}
 	return nil

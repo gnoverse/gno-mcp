@@ -175,6 +175,26 @@ func TestCheckSessionSpendForTx_nonMasterRunMaxSendIgnored(t *testing.T) {
 	require.NoError(t, err)
 }
 
+func TestCheckSessionSpendForTx_feeOverLimitDoesNotSuggestLoweringMaxSend(t *testing.T) {
+	master := crypto.Address{1}
+	err := checkSessionSpendForTx(preflightSession(10_000, 0, 0, 0), preflightRunTx(master, 20_000, 5), master, 1000)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "gas fee + send + max_send")
+	assert.NotContains(t, err.Error(), "lower max_send")
+	assert.Contains(t, err.Error(), "gno_session_propose")
+}
+
+func TestMsgRun_spendForSignerOmitsMaxSend(t *testing.T) {
+	// Pins the gno v1.8.0 contract that checkSessionSpendForTx relies on: if a
+	// future gno version includes MaxSend in SpendForSigner, this test fails
+	// before checkSessionSpendForTx double-counts it.
+	caller := crypto.Address{1}
+	send := std.Coins{std.Coin{Denom: "ugnot", Amount: 3}}
+	msg := vm.NewMsgRun(caller, send, []*std.MemFile{{Name: "main.gno", Body: "package main\nfunc main() {}\n"}})
+	msg.MaxSend = std.Coins{std.Coin{Denom: "ugnot", Amount: 5}}
+	assert.Equal(t, send, msg.SpendForSigner(caller))
+}
+
 // ---- Real.CallAsUser tests
 
 // TestReal_Call_nilSignerSimulate ensures simulate=true still needs a signer.
