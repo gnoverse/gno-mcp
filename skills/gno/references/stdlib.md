@@ -167,6 +167,8 @@ The packages below survived the test-13 quarantine (`examples/quarantined/` got 
 | Pagination | `gno.land/p/jeronimoalbi/pager/v0` |
 | DAO primitives | `gno.land/p/nt/commondao/v0` resolves on neither chain |
 
+`avl.Tree.Get` returns **one value**, `nil` if the key is absent: `v, ok := t.Get(k)` does not compile. Write `v, ok := t.Get(k).(T)`, or check `t.Has(k)`. Every method signature: [`tree.gno`](https://github.com/gnolang/gno/blob/master/examples/gno.land/p/nt/avl/v0/tree.gno).
+
 A sub-package carries its own version leaf (`p/nt/avl/rotree/v0`). `gno.land/p/demo/tokens/grc721` resolves nowhere. A chain can also carry later versions deployed after genesis: enumerate the leaves with `gno_packages` and pick deliberately. Code written for pearl spells several of these differently (`networks.md` § Porting code written for pearl).
 
 **Use `avl.Tree` (or `bptree`) instead of Go's `map`** for growing keyed state — a persisted map rewrites wholesale on every mutation, and its insertion-order iteration is an impl detail, not an ordering contract. (Iteration is deterministic, so it's a gas/design issue, not a consensus risk.) See `patterns.md` and `memory.md` § Map iteration order.

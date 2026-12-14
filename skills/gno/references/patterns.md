@@ -173,6 +173,7 @@ Inside the same realm, you can also call crossing functions non-crossing via `fn
 import "gno.land/p/nt/avl/v0"
 var users avl.Tree
 users.Set("alice", &User{...})
+u, found := users.Get("alice").(*User) // Get returns ONE value, nil if absent: `v, ok := users.Get(k)` does not compile
 users.Iterate("", "", func(key string, value any) bool {
     user := value.(*User)
     return false   // continue
