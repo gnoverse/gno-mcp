@@ -32,7 +32,7 @@ func RegisterRun(s *server.Server, ks *keystore.Keystore, sessionMgr *session.Ma
 			"A chain may accept MsgRun only from the addresses in its run_submitters param; a caller not on the list " +
 			"(the agent key, or a session's master) is refused with run_not_allowed before anything is signed. " +
 			"Pass simulate=true to dry-run without spending gas. " +
-			"A script that sends coins out of the signer's account needs max_send (e.g. \"5000000ugnot\"): without it, gno v1.8.0+ refuses every such transfer. " +
+			"A script that sends coins out of the signer's account needs max_send (set to the exact amount the script transfers, e.g. \"5ugnot\"): without it, gno v1.8.0+ refuses every such transfer. Under identity=session, the full max_send counts against the session's spend limit. " +
 			"Required args: profile, code. Optional: simulate (bool), identity (\"agent\" or \"session\"), max_send (coins). " +
 			"The result reports which identity signed (tell the user which account performed the write) and an " +
 			"equivalent gnokey command for transparency — illustrative only, since gnomcp already signed and broadcast the tx.",
@@ -263,10 +263,10 @@ func runInputSchema(s *server.Server) map[string]any {
 		},
 		"max_send": map[string]any{
 			"type": "string",
-			"description": "Cap on the coins the script may send out of the signer's account (the agent's, or the session master's), e.g. \"5000000ugnot\". " +
+			"description": "Cap on the coins the script may send out of the signer's account (the agent's, or the session master's): set it to the exact amount the script transfers, e.g. \"5ugnot\". " +
 				"Optional; omit or \"\" and the script can send no coins: on gno v1.8.0+ a banker transfer out of the caller then fails with " +
 				"\"run sends more coins than its max send allows\". A chain before v1.8.0 has no such cap and refuses a tx that sets it. " +
-				"A session-signed run still counts every transfer against the session's spend limit.",
+				"Under identity=session, the full max_send counts against the session's spend limit.",
 		},
 		"identity": map[string]any{
 			"type":        "string",
