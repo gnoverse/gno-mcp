@@ -50,7 +50,13 @@ type gqlEnvelope struct {
 type gqlTransaction struct {
 	Hash        string         `json:"hash"`
 	BlockHeight int64          `json:"block_height"`
+	Success     *bool          `json:"success"`
+	Response    gqlTxResponse  `json:"response"`
 	Messages    []gqlTxMessage `json:"messages"`
+}
+
+type gqlTxResponse struct {
+	Error string `json:"error"`
 }
 
 type gqlTxMessage struct {
@@ -135,6 +141,8 @@ query Transactions($filter: TransactionFilter!) {
   transactions(filter: $filter) {
     hash
     block_height
+    success
+    response { error }
     messages {
       typeUrl
       route
@@ -238,6 +246,10 @@ func toTxEvents(txs []gqlTransaction) []TxEvent {
 		ev := TxEvent{
 			Hash:   tx.Hash,
 			Height: tx.BlockHeight,
+		}
+		if tx.Success != nil && !*tx.Success {
+			ev.Failed = true
+			ev.Error = tx.Response.Error
 		}
 		// Use the first message to populate kind, caller, func, args.
 		if len(tx.Messages) > 0 {

@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gnoverse/gno-mcp/internal/budget"
 	indexerpkg "github.com/gnoverse/gno-mcp/internal/indexer"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -68,6 +69,32 @@ func TestFormatEvents_omitsZeroTimestamp(t *testing.T) {
 	assert.NotContains(t, out, "0001", "a zero TxEvent.Time must not render as a date")
 	assert.Contains(t, out, "0xabc")
 	assert.Contains(t, out, "height 7")
+}
+
+func TestFormatEvents_marksFailedTx(t *testing.T) {
+	out := formatEvents([]indexerpkg.TxEvent{
+		{Hash: "0xok", Height: 1, Kind: "MsgCall"},
+		{Hash: "0xfailed", Height: 2, Kind: "MsgCall", Failed: true, Error: "panic: boom\nat game.gno:103"},
+	})
+
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	require.Len(t, lines, 2, "a multi-line chain error must stay on its event's line: %q", out)
+	assert.NotContains(t, lines[0], "status=failed")
+	assert.Contains(t, lines[1], `status=failed error="panic: boom\nat game.gno:103"`)
+}
+
+func TestFormatEvents_capsFailedTxError(t *testing.T) {
+	longErr := strings.Repeat("é", 512)
+	events := make([]indexerpkg.TxEvent, 10)
+	for i := range events {
+		events[i] = indexerpkg.TxEvent{Hash: "0xfailed", Height: int64(i), Kind: "MsgCall", Failed: true, Error: longErr}
+	}
+
+	out := formatEvents(events)
+
+	_, truncated := budget.Wrapped(out, "", "history", testRealm)
+	assert.False(t, truncated, "failed-tx errors must not blank the listing: %d bytes", len(out))
+	assert.Contains(t, out, `é…"`, "a capped error must mark the cut on a rune boundary")
 }
 
 func TestHistory_requiresRealm(t *testing.T) {
