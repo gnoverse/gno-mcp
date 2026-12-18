@@ -25,6 +25,7 @@ func RegisterEval(s *server.Server, resolve chain.Resolver) {
 		InputSchema: evalInputSchema(s),
 		OutputKind:  server.OutputText,
 		Capability:  server.CapBaseRead,
+		Annotations: server.Annotations{ReadOnly: true},
 		Handler:     evalHandler(resolve),
 	})
 }
