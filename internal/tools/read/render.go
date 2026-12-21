@@ -23,6 +23,7 @@ func RegisterRender(s *server.Server, resolve chain.Resolver) {
 		InputSchema: renderInputSchema(s),
 		OutputKind:  server.OutputText,
 		Capability:  server.CapBaseRead,
+		Annotations: server.Annotations{ReadOnly: true},
 		Handler:     renderHandler(s, resolve),
 	})
 }

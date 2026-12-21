@@ -40,6 +40,7 @@ func RegisterRead(s *server.Server, resolve chain.Resolver) {
 		InputSchema: readInputSchema(s),
 		OutputKind:  server.OutputResource,
 		Capability:  server.CapBaseRead,
+		Annotations: server.Annotations{ReadOnly: true},
 		Handler:     readHandler(s, resolve),
 	})
 }
