@@ -230,16 +230,17 @@ Gno is modeled after Go 1.17. Most Go syntax works; the differences matter when 
 | `select` | missing (after launch) |
 | `chan T` (channels) | missing (after launch) |
 | Generics | not implemented |
-| Binding a builtin name | refused at every binding site (parameters, results, receivers, `range` variables), for Go's builtins (`len`, `new`, `string`, `iota`) and Gno's (`address`, `realm`, `cross`, `revive`). `func Register(cur realm, address string)` fails with `builtin identifiers cannot be shadowed: address` |
-| `cur` outside a crossing function's first parameter | refused: any other declaration of `cur`, a variable of any type or a parameter in any other position, fails with `` `cur` is a contextual keyword: … `` (`interrealm.md`) |
+| Binding a builtin name | refused for Go's builtins (`len`, `new`, `string`, `iota`) and Gno's (`address`, `realm`, `cross`, `revive`) as any variable, constant, type, function, import, parameter, result or receiver name; struct fields and methods may use them. `func Register(cur realm, address string)` fails with `builtin identifiers cannot be shadowed: address` |
+| `cur` outside a crossing function's first parameter | refused as any other declared name, a variable of any type or a parameter in another position included; struct fields and methods may use it. It fails with `` `cur` is a contextual keyword: … `` (`interrealm.md`) |
 
 No concurrency primitives, no generics. Plan around this.
 
 From gno `v1.9.0` the type check enforces both name rules on a package when it is deployed or
-enabled, and `gno lint` reports them. The check skips `_test.gno` files. onyx and mainnet park a
-package that breaks a rule and never enable it, so lint against the chain's release
-(`toolchain.md`) before deploying. The full rule is `docs/resources/go-gno-compatibility.md`
-§ Reserved identifiers in the monorepo.
+enabled, and `gno lint` reports them. The type check skips `_test.gno` files, but the older
+preprocess rule, which already refused a local or package-level builtin name, still applies there.
+onyx and mainnet park a package that breaks a rule and never enable it, so lint against the
+chain's release (`toolchain.md`) before deploying. The full rule is
+`docs/resources/go-gno-compatibility.md` § Reserved identifiers in the monorepo.
 
 ### Persistable types
 

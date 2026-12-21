@@ -103,7 +103,8 @@ function's first parameter, of type `realm`. Every other declaration of `cur` is
 package is deployed or enabled: a variable of any type, a `for _, cur := range …` variable, or a
 parameter in any other position. `gno lint` reports it as
 `` `cur` is a contextual keyword: it may only be declared as the first parameter of a crossing function ``.
-`_test.gno` files are exempt (`build.md` § Go-Gno compatibility).
+A struct field or method may still be named `cur`, and `_test.gno` files are exempt (`build.md`
+§ Go-Gno compatibility).
 
 ### Realm values are ephemeral
 
