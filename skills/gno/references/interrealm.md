@@ -94,10 +94,17 @@ Inside a crossing function body, the `cur realm` parameter is a **typed capabili
 
 Newer releases reject, at preprocess, every attempt to move a crossing function's `cur` off the
 value the runtime handed it: reassigning it, taking `&cur`, and range-assigning to it in non-DEFINE
-form. Passing `cur` unchanged into a non-crossing helper, writing `helper(cross(cur))`, and
-`for _, cur := range …` in DEFINE form all stay legal, as does a non-realm variable that happens to
-be named `cur`. pearl, a retired testnet, accepted the rejected forms, so code written for it can
-fail here (`networks.md` § Porting code written for pearl).
+form. Passing `cur` unchanged into a non-crossing helper and writing `helper(cross(cur))` stay
+legal. pearl, a retired testnet, accepted the rejected forms, so code written for it can fail here
+(`networks.md` § Porting code written for pearl).
+
+From gno `v1.9.0` `cur` is also a contextual keyword: a package may declare it only as a crossing
+function's first parameter, of type `realm`. Every other declaration of `cur` is refused when the
+package is deployed or enabled: a variable of any type, a `for _, cur := range …` variable, or a
+parameter in any other position. `gno lint` reports it as
+`` `cur` is a contextual keyword: it may only be declared as the first parameter of a crossing function ``.
+A struct field or method may still be named `cur`, and `_test.gno` files are exempt (`build.md`
+§ Go-Gno compatibility).
 
 ### Realm values are ephemeral
 
